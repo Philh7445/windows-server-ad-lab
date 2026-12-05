@@ -2,7 +2,7 @@
 
 A hands-on Windows administration lab built in VMware Workstation Pro. I’m using it to practice setting up a server, supporting domain users, and rehearsing migrations with a rollback plan. It runs on a host-only virtual network, separate from production systems.
 
-**Checkpoint, December 4, 2026:** Windows Server 2022 is installed, updated, and booting as **DC1**. I verified its host-only IPv4 settings and made a pre-Active Directory snapshot. Installing or verifying the AD DS role is the next checkpoint. A domain, a joined client, and migrations are not yet complete.
+**Checkpoint, December 5, 2026:** DC1 is the first domain controller in the `adlab.test` lab forest. Active Directory Users and Computers lists it as a Global Catalog, and DNS Manager shows both lab zones running. Direct DNS record lookups are still pending. No client has joined the domain, and no migrations have been performed yet.
 
 ## Lab configuration
 
@@ -59,17 +59,33 @@ The table below uses **example addresses**. Use the subnet and DHCP range VMware
 
 In Workstation, open **VM → Snapshot → Take Snapshot** and name it **DC1 - Before Active Directory**. This captures the standalone lab VM after patching, renaming, and setting IPv4. It is a convenient stopping point before promotion, not an Active Directory backup or a production recovery plan.
 
+## Day 1: DC1 promotion
+
+1. Installed **Active Directory Domain Services (AD DS)** and its management tools on **DC1**, the Windows Server 2022 VM running in VMware Workstation on the lab host, **Ghost**.
+2. Promoted DC1 as the first domain controller in a new forest, `adlab.test`, with the NetBIOS name `ADLAB`.
+3. Kept both the forest and domain functional levels at **Windows Server 2016**. Enabled **DNS** and **Global Catalog**. Used the default database, log, and SYSVOL paths.
+4. Passed the promotion prerequisite checks. After the automatic restart, signed in as the lab domain account `ADLAB\Administrator`.
+5. Opened **Active Directory Users and Computers → Domain Controllers** and verified that **DC1** was listed with type **GC**. In **DNS Manager**, both `adlab.test` and `_msdcs.adlab.test` showed **Running**.
+
+### DNS record checks still pending
+
+A direct query to DC1’s last recorded IPv4 address timed out. The zone status confirms that the zones are present in DNS Manager, not that DNS queries succeed. Before joining a client, confirm DC1’s current IPv4 address and query its DNS service directly from the lab network:
+
+- [ ] **A record:** `dc1.adlab.test` resolves to DC1’s current IPv4 address.
+- [ ] **SRV record:** `_ldap._tcp.dc._msdcs.adlab.test` returns `dc1.adlab.test` as a domain controller.
+
 ## What I verified
 
 - [x] Windows Server 2022 Standard Evaluation with Desktop Experience booted into Server Manager.
 - [x] Windows was updated and rebooted.
 - [x] The guest returned after the rename reboot and showed DC1.
-- [x] Host-only networking and the static IPv4 settings were checked.
+- [x] Host-only networking and the static IPv4 settings were checked before promotion.
 - [x] A pre-AD snapshot was taken.
+- [x] DC1 was promoted, domain sign-in worked, and the Global Catalog and DNS zones appeared in the administration tools.
 
 ## Next exercises, not yet completed
 
-1. **Active Directory and DNS.** Check whether the AD DS role is installed. Promote DC1 into a new lab-only forest such as **adlab.test**. After reboot, verify AD DS and DNS, including the domain’s DNS service records, before joining a client. Keep the Directory Services Restore Mode password private.
+1. **DNS verification.** Complete the A and SRV record checks above before joining a client.
 2. **User support and Group Policy.** Join a Windows 11 Pro or Enterprise client to the domain. Create synthetic users, groups, and organizational units. Practice onboarding and a password reset, then use Group Policy to map a test share. Verify access with a permitted user and a user who should be denied; use **gpresult /r** to compare the applied policies.
 3. **File-server migration.** Create a small synthetic SMB share on a member server. Baseline files, share permissions, NTFS permissions, and client access. Move the share to a replacement server and repeat the same checks as a standard user. Document the cutover and when to restore the previous share path if checks fail.
 4. **Domain controller migration.** Add a Windows Server 2025 domain controller in the test domain. Verify DNS, replication and client sign-in. Transfer and verify the FSMO roles before considering retirement of DC1. Run only the guests needed for this exercise to stay within host memory.
