@@ -2,7 +2,7 @@
 
 A hands-on Windows administration lab built in VMware Workstation Pro. I’m using it to practice setting up a server, supporting domain users, and rehearsing migrations with a rollback plan. It runs on a host-only virtual network, separate from production systems.
 
-**Checkpoint, December 5, 2026:** DC1 is the first domain controller in the `adlab.test` lab forest. Active Directory Users and Computers lists it as a Global Catalog, and DNS Manager shows both lab zones running. Direct DNS record lookups are still pending. No client has joined the domain, and no migrations have been performed yet.
+**Checkpoint, December 8, 2026:** DC1 is the first domain controller and Global Catalog for `adlab.test`. Direct DNS queries confirmed its IPv4 address and the LDAP and Kerberos domain-controller locator records. CLIENT1 joined the domain, and both administrator and standard-user sign-ins were verified. Shared-folder permissions and migrations have not been tested yet.
 
 **Next lab build:** [Lynchburg HQ topology, department permissions, and test plan](docs/lynchburg-ad-topology.md). This is a design, not a record of finished tests.
 
@@ -12,11 +12,13 @@ A hands-on Windows administration lab built in VMware Workstation Pro. I’m usi
 | --- | --- |
 | Host | Windows PC with 16 GB RAM; run only the guests needed for each exercise |
 | Hypervisor | VMware Workstation Pro 26H1u1 |
-| VMware guest type | Windows Server 2022 |
-| Guest OS | Windows Server 2022 Standard Evaluation (Desktop Experience) |
-| VM resources | 2 vCPUs, 4 GB RAM, 60 GB growable split virtual disk |
-| Networking | Temporary NAT for updates, then host-only VMnet1 for the lab |
-| Guest hostname | DC1, set inside Windows and verified after restart |
+| DC1 OS | Windows Server 2022 Standard Evaluation (Desktop Experience) |
+| DC1 VM | 2 vCPUs, 4 GB RAM, 60 GB growable split virtual disk |
+| DC1 IPv4 and DNS | `192.168.219.10` (static, lab only) |
+| CLIENT1 OS | Windows 11 Enterprise Evaluation x64 |
+| CLIENT1 VM | 2 vCPUs, 4 GB RAM, 64 GB virtual disk, virtual TPM |
+| CLIENT1 IPv4 and DNS | DHCP for IPv4; preferred IPv4 DNS set to `192.168.219.10` |
+| Networking | Temporary NAT during setup, then both guests on the same host-only VMware network (VMnet1) |
 
 ## 1. Install and boot the server
 
@@ -69,12 +71,24 @@ In Workstation, open **VM → Snapshot → Take Snapshot** and name it **DC1 - B
 4. Passed the promotion prerequisite checks. After the automatic restart, signed in as the lab domain account `ADLAB\Administrator`.
 5. Opened **Active Directory Users and Computers → Domain Controllers** and verified that **DC1** was listed with type **GC**. In **DNS Manager**, both `adlab.test` and `_msdcs.adlab.test` showed **Running**.
 
-### DNS record checks still pending
+### DNS record verification (December 8)
 
-A direct query to DC1’s last recorded IPv4 address timed out. The zone status confirms that the zones are present in DNS Manager, not that DNS queries succeed. Before joining a client, confirm DC1’s current IPv4 address and query its DNS service directly from the lab network:
+An earlier direct query timed out. On December 8, direct queries to DC1’s DNS service at `192.168.219.10` verified the records themselves, beyond the zone status shown in DNS Manager:
 
-- [ ] **A record:** `dc1.adlab.test` resolves to DC1’s current IPv4 address.
-- [ ] **SRV record:** `_ldap._tcp.dc._msdcs.adlab.test` returns `dc1.adlab.test` as a domain controller.
+| Check | Verified result |
+| --- | --- |
+| Host (A) record for `dc1.adlab.test` | `192.168.219.10` |
+| LDAP domain-controller locator (`_ldap._tcp.dc._msdcs.adlab.test`) | `dc1.adlab.test` |
+| Kerberos domain-controller locator | `dc1.adlab.test` |
+
+## December 8, 2026: CLIENT1 setup and domain sign-in
+
+1. Created the Windows client VM in VMware Workstation with the resources shown above. Verified the SHA-256 checksum of Microsoft’s x64 ISO before installing **Windows 11 Enterprise Evaluation**.
+2. Renamed the Windows guest to **CLIENT1**. Moved it from NAT to the same **Host-only** network as DC1. Left IPv4 address assignment on DHCP and set the preferred IPv4 DNS server to `192.168.219.10`. CLIENT1 resolved `dc1.adlab.test` to that address.
+3. Joined CLIENT1 to `adlab.test` and rebooted. On the client, `whoami` returned `adlab\administrator`, confirming domain sign-in.
+4. Created the standard domain account `labuser@adlab.test` in the built-in **Users** container with a temporary password and **User must change password at next logon** selected. Verified the **Lab User** object in Active Directory Users and Computers, then reached the CLIENT1 desktop on the first sign-in as `ADLAB\labuser`.
+
+**Open item: host-to-guest clipboard sharing.** Clipboard sharing from Ghost to CLIENT1 is still unavailable. VMware Tools was not running in CLIENT1 when checked. Clipboard sharing was not needed to finish the domain join or sign-in checks.
 
 ## What I verified
 
@@ -84,15 +98,17 @@ A direct query to DC1’s last recorded IPv4 address timed out. The zone status 
 - [x] Host-only networking and the static IPv4 settings were checked before promotion.
 - [x] A pre-AD snapshot was taken.
 - [x] DC1 was promoted, domain sign-in worked, and the Global Catalog and DNS zones appeared in the administration tools.
+- [x] Direct DNS queries verified the DC1 A record and the LDAP and Kerberos locator records.
+- [x] CLIENT1 joined `adlab.test`; both the domain administrator and a standard lab user signed in successfully.
 
 ## Next exercises, not yet completed
 
-1. **DNS verification.** Complete the A and SRV record checks above before joining a client.
-2. **User support and Group Policy.** Join a Windows 11 Pro or Enterprise client to the domain. Create synthetic users, groups, and organizational units. Practice onboarding and a password reset, then use Group Policy to map a test share. Verify access with a permitted user and a user who should be denied; use **gpresult /r** to compare the applied policies.
+1. **Accounting share permissions.** Follow the [Lynchburg HQ test plan](docs/lynchburg-ad-topology.md#4-build-order-and-pass-criteria) and verify Modify, read-only, and no access from CLIENT1 using standard accounts.
+2. **User support and Group Policy.** Create the planned security groups and organizational units. Practice onboarding and a password reset, then use Group Policy to map a test share. Use **gpresult /r** to compare applied policies.
 3. **File-server migration.** Create a small synthetic SMB share on a member server. Baseline files, share permissions, NTFS permissions, and client access. Move the share to a replacement server and repeat the same checks as a standard user. Document the cutover and when to restore the previous share path if checks fail.
 4. **Domain controller migration.** Add a Windows Server 2025 domain controller in the test domain. Verify DNS, replication and client sign-in. Transfer and verify the FSMO roles before considering retirement of DC1. Run only the guests needed for this exercise to stay within host memory.
 
-This repository documents a lab with synthetic data. It does not include real account details, credentials, actual network addresses, disk images, or production configuration.
+This repository documents a lab with synthetic accounts and isolated, private VM addresses. It does not include real account details, passwords, recovery credentials, VMware encryption secrets, disk images, or production configuration.
 
 ## References
 

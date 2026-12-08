@@ -1,6 +1,6 @@
 # Lynchburg HQ: Active Directory lab topology
 
-> **Design blueprint · December 8, 2026.** This is a fictional company in an isolated learning lab. DC1 is built. A test user and Windows client VM have been reported; the client’s domain membership, standard-user sign-in, permissions, and migration have not been verified. Everything marked planned below is a target, not a completed result.
+> **Design blueprint · December 8, 2026.** This is a fictional company in an isolated learning lab. DC1 and its DNS records are verified. CLIENT1 joined the domain, and a standard lab user successfully signed in. The resources marked planned below have not been built or tested. See the [verified setup and progress log](../README.md#december-8-2026-client1-setup-and-domain-sign-in).
 
 ## 1. Network and servers
 
@@ -8,8 +8,8 @@
 flowchart TB
     subgraph HQ["Lynchburg HQ • fictional single site • adlab.test"]
         subgraph LAB["VMware VMnet1 • Host-only • no route to home or work LAN"]
-            CLIENT["Windows client VM<br/>Domain join and user sign-in: verify"]
-            DC["DC1 • Windows Server 2022<br/>AD DS + DNS • installed"]
+            CLIENT["CLIENT1 • Windows 11 Enterprise Evaluation<br/>Domain join and standard-user sign-in verified"]
+            DC["DC1 • Windows Server 2022<br/>AD DS + DNS • 192.168.219.10"]
             FS["FS1 • Windows Server 2022<br/>Member file server • planned"]
             CLIENT -->|"AD sign-in and DNS"| DC
             CLIENT -->|"SMB file access"| FS
@@ -19,14 +19,12 @@ flowchart TB
         CLIENT -.-> PRINT["HQ printer queue • planned<br/>Print for staff; queue admin by delegation"]
     end
     classDef live fill:#dcfce7,stroke:#15803d,color:#052e16
-    classDef check fill:#fef3c7,stroke:#b45309,color:#451a03
     classDef planned fill:#e0f2fe,stroke:#0369a1,color:#082f49
-    class DC live
-    class CLIENT check
+    class DC,CLIENT live
     class FS,DATA,PRINT planned
 ```
 
-Use the existing `adlab.test` domain (NetBIOS `ADLAB`). Keep guests on the same host-only network, point domain members to DC1 for DNS, and check addresses against VMware before assigning any. The fictional city is a label, not a reason to create another domain or AD site. FS1 is a separate member server so DC1 stays focused on identity/DNS. The printer is a later lab queue, not a real company printer or a role to install on DC1.
+Use the existing `adlab.test` domain (NetBIOS `ADLAB`). Keep guests on the same host-only network, point domain members to DC1 (`192.168.219.10`) for DNS, and check addresses against VMware before assigning any. The fictional city is a label, not a reason to create another domain or AD site. FS1 is a separate member server so DC1 stays focused on identity/DNS. The printer is a later lab queue, not a real company printer or a role to install on DC1.
 
 ## 2. Departments and resources
 
@@ -61,7 +59,7 @@ That is **AGDLP**: Accounts → Global groups → Domain Local groups → Permis
 
 ## 4. Build order and pass criteria
 
-1. **Verify the existing client.** Check that it belongs to `adlab.test` and that the standard test user can sign in. If it isn’t joined, verify DC1’s current IPv4 and directly check the A and DC-locator SRV records before joining. Keep the prior DNS checks open until observed.
+1. **Client verification (completed December 8).** Direct DNS queries confirmed DC1’s A and locator records, CLIENT1 joined `adlab.test`, and the standard user `ADLAB\labuser` reached the desktop.
 2. **Start with Accounting only.** Create the planned member file server and a share containing dummy files. Create the role and access groups, then test from the Windows client with standard users. Sign out and back in after each group membership change.
 3. **Record results before cloning the pattern.** Over `\\FS1\Accounting`, confirm that an Accounting user can open and change a dummy file, a reviewer can open it but cannot change or create files, and an IT-only user cannot open the share. Record date and what was actually observed. Repeat for five more departments, then CompanyDocs and printing.
 4. **Rehearse two migrations later.** Add a separate Windows Server 2025 DC to validate directory replication, DNS, and client authentication before removing the earlier DC. A new DC does not move FS1 data or shares. Rehearse copying the files and preserving SMB/NTFS permissions to a replacement file server separately, and re-run the same three tests before cutover.
