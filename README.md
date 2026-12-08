@@ -4,6 +4,8 @@ A hands-on Windows administration lab built in VMware Workstation Pro. I’m usi
 
 **Checkpoint, December 5, 2026:** DC1 is the first domain controller in the `adlab.test` lab forest. Active Directory Users and Computers lists it as a Global Catalog, and DNS Manager shows both lab zones running. Direct DNS record lookups are still pending. No client has joined the domain, and no migrations have been performed yet.
 
+**Next lab build:** [Lynchburg HQ topology, department permissions, and test plan](docs/lynchburg-ad-topology.md). This is a design, not a record of finished tests.
+
 ## Lab configuration
 
 | Component | Configuration |
